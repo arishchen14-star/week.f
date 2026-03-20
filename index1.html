@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        :root {
+            --bg: #000000;
+            --text: #ffffff;
+            --tick: #4ade80; 
+            --miss: #f87171; 
+            --border: #262626;
+            --faded: #444;
+        }
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        #top-quote {
+            text-align: center;
+            max-width: 280px;
+            margin-bottom: 50px;
+        }
+        #quote-text {
+            font-size: 13px;
+            line-height: 1.6;
+            color: #bbb;
+        }
+        #quote-author {
+            font-size: 8px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-top: 12px;
+            display: block;
+            color: var(--faded);
+        }
+        .card { width: 310px; }
+        .habit-row { margin-bottom: 35px; }
+        .header-row {
+            display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px;
+        }
+        .label { font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+        .streak-count { font-size: 9px; color: var(--faded); font-weight: 600; }
+        .week-labels { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .day-name { font-size: 8px; color: #333; width: 22px; text-align: center; }
+        .day-name.highlight { color: var(--tick); font-weight: bold; }
+        
+        .dots { display: flex; justify-content: space-between; }
+        .dot {
+            width: 22px; height: 22px; border: 1.2px solid var(--border);
+            border-radius: 50%; cursor: pointer; transition: 0.2s; background: transparent;
+        }
+        .dot.tick { background-color: var(--tick); border-color: var(--tick); }
+        .dot.miss { background-color: var(--miss); border-color: var(--miss); }
+        
+        .reset-btn {
+            display: block; margin: 40px auto 0; background: none; border: 1px solid var(--border);
+            color: var(--faded); padding: 6px 14px; font-size: 8px; text-transform: uppercase;
+            letter-spacing: 1px; cursor: pointer; border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="top-quote">
+    <div id="quote-text">"We are what we repeatedly do. Excellence, then, is not an act, but a habit."</div>
+    <span id="quote-author">— Aristotle</span>
+</div>
+
+<div class="card">
+    <div class="habit-row" id="h-workout">
+        <div class="header-row"><span class="label">Workout</span><span class="streak-count">STREAK: <span class="val">0</span></span></div>
+        <div class="week-labels" id="labels-workout"></div>
+        <div class="dots" id="dots-workout"></div>
+    </div>
+
+    <div class="habit-row" id="h-read">
+        <div class="header-row"><span class="label">Read</span><span class="streak-count">STREAK: <span class="val">0</span></span></div>
+        <div class="week-labels" id="labels-read"></div>
+        <div class="dots" id="dots-read"></div>
+    </div>
+
+    <div class="habit-row" id="h-meditate">
+        <div class="header-row"><span class="label">Meditate</span><span class="streak-count">STREAK: <span class="val">0</span></span></div>
+        <div class="week-labels" id="labels-meditate"></div>
+        <div class="dots" id="dots-meditate"></div>
+    </div>
+
+    <button class="reset-btn" onclick="resetAll()">Reset System</button>
+</div>
+
+<script>
+    const habits = ['h-workout', 'h-read', 'h-meditate'];
+    const allDays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const todayIdx = new Date().getDay();
+
+    // Reorder days starting from Today
+    const dynamicDays = [];
+    for (let i = 0; i < 7; i++) {
+        dynamicDays.push(allDays[(todayIdx + i) % 7]);
+    }
+
+    function init() {
+        habits.forEach(id => {
+            const shortName = id.split('-')[1];
+            const dotContainer = document.getElementById(`dots-${shortName}`);
+            const labelContainer = document.getElementById(`labels-${shortName}`);
+            
+            dynamicDays.forEach((day, i) => {
+                const lbl = document.createElement('div');
+                lbl.className = 'day-name' + (i === 0 ? ' highlight' : '');
+                lbl.innerText = day;
+                labelContainer.appendChild(lbl);
+
+                const dot = document.createElement('div');
+                dot.className = 'dot';
+                dot.dataset.idx = i;
+                dot.onclick = () => toggle(dot);
+                dotContainer.appendChild(dot);
+            });
+        });
+        load();
+    }
+
+    function toggle(dot) {
+        if (!dot.classList.contains('tick') && !dot.classList.contains('miss')) {
+            dot.classList.add('tick');
+        } else if (dot.classList.contains('tick')) {
+            dot.classList.remove('tick');
+            dot.classList.add('miss');
+        } else {
+            dot.classList.remove('miss');
+        }
+        updateAll();
+    }
+
+    function updateAll() {
+        habits.forEach(id => {
+            const row = document.getElementById(id);
+            const dots = row.querySelectorAll('.dot');
+            let streak = 0;
+            dots.forEach(dot => {
+                if (dot.classList.contains('tick')) streak++;
+                else if (dot.classList.contains('miss')) streak = 0;
+            });
+            row.querySelector('.val').innerText = streak;
+        });
+        save();
+    }
+
+    function save() {
+        const data = {};
+        habits.forEach(id => {
+            data[id] = Array.from(document.getElementById(id).querySelectorAll('.dot')).map(d => d.className);
+        });
+        localStorage.setItem('habbiDynamic', JSON.stringify(data));
+    }
+
+    function load() {
+        const data = JSON.parse(localStorage.getItem('habbiDynamic'));
+        if (data) {
+            habits.forEach(id => {
+                const dots = document.getElementById(id).querySelectorAll('.dot');
+                data[id].forEach((cls, i) => { if(dots[i]) dots[i].className = cls; });
+            });
+        }
+        updateAll();
+    }
+
+    function resetAll() {
+        if(confirm("Wipe everything?")) {
+            document.querySelectorAll('.dot').forEach(d => d.className = 'dot');
+            localStorage.removeItem('habbiDynamic');
+            updateAll();
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>
